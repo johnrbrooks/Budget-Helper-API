@@ -2,6 +2,10 @@ const { Schema } = require("mongoose");
 
 const budgetSchema = new Schema(
     {
+        name: {
+            type: String,
+            required: true,
+        },
         ownerId: {
             type: Schema.Types.ObjectId,
             ref: "User",

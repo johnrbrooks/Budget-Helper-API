@@ -4,22 +4,55 @@ const jwt = require("jsonwebtoken");
 
 const JWT_KEY = process.env.JWT_KEY;
 
-async function getAllUsers(req, res) {
+async function loginUser(req, res) {
     try {
-        // insert admin role check
+        const { username, password } = req.body;
 
-        const users = await User.find();
-
-        if (!users) {
-            return res.status(404).json({ message: "There are no users." });
+        if (!username || !password) {
+            return res
+                .status(400)
+                .json({ message: "Request is missing data." });
         }
 
-        return res.status(200).json(users);
+        const normalizedUsername = username.toLowerCase();
+
+        const existingUser = await User.findOne({
+            username: normalizedUsername,
+        });
+        if (!existingUser) {
+            return res.status(400).json({ message: "Invalid credentials." });
+        }
+
+        const isPasswordValid = await bcrypt.compare(
+            password,
+            existingUser.password
+        );
+        if (!isPasswordValid) {
+            return res.status(400).json({ message: "Invalid credentials." });
+        }
+
+        const token = jwt.sign({ userId: existingUser._id }, JWT_KEY, {
+            expiresIn: "7d", // 7 days
+        });
+
+        res.cookie("token", token, {
+            httpOnly: true,
+            secure: true,
+            sameSite: "lax",
+            maxAge: 7 * 24 * 60 * 60 * 1000,
+        });
+
+        return res.status(200).json({
+            firstName: existingUser.firstName,
+            userId: existingUser._id,
+            budgets: existingUser.budgets,
+            uiPreferences: existingUser.uiPreferences,
+        });
     } catch (error) {
-        console.error("There was an error retrieving the users ", error);
+        console.error("There was an error logging in the user ", error);
         return res
             .status(500)
-            .json({ message: "There was an error retrieving the users." });
+            .json({ message: "There was a server side error logging in." });
     }
 }
 
@@ -82,6 +115,6 @@ async function registerUser(req, res) {
 }
 
 module.exports = {
-    getAllUsers,
+    loginUser,
     registerUser,
 };
